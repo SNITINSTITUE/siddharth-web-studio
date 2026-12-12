@@ -1,7 +1,7 @@
 
 /* =========================================================
    SIDDHARTH WEB STUDIO
-   Main JavaScript Application
+   Premium Main JavaScript Application
 ========================================================= */
 
 "use strict";
@@ -14,7 +14,7 @@ const CONFIG = {
   studioName: "Siddharth Web Studio",
   location: "Hyderabad, India",
 
-  // Replace this with your verified business email.
+  // Replace with your verified business email.
   businessEmail: "YOUR_BUSINESS_EMAIL@example.com",
 
   animationThreshold: 0.15
@@ -27,7 +27,11 @@ const CONFIG = {
 
 const DOM = {
   header: document.querySelector(".header"),
+  navigation: document.querySelector(".nav-links"),
   navigationLinks: document.querySelectorAll(".nav-links a"),
+  menuButton: document.querySelector(
+    ".menu-toggle, #menu-toggle, [data-menu-toggle]"
+  ),
   allAnchorLinks: document.querySelectorAll('a[href^="#"]'),
   serviceCards: document.querySelectorAll(".service-card"),
   portfolioCards: document.querySelectorAll(".portfolio-card"),
@@ -43,9 +47,9 @@ const DOM = {
 --------------------------------------------------------- */
 
 function updateFooterYear() {
-  if (!DOM.footerYear) return;
-
-  DOM.footerYear.textContent = new Date().getFullYear();
+  if (DOM.footerYear) {
+    DOM.footerYear.textContent = new Date().getFullYear();
+  }
 }
 
 
@@ -60,16 +64,26 @@ function initializeSmoothScroll() {
 
       if (!targetId || targetId === "#") return;
 
-      const target = document.querySelector(targetId);
+      let target;
+
+      try {
+        target = document.querySelector(targetId);
+      } catch {
+        return;
+      }
 
       if (!target) return;
 
       event.preventDefault();
 
       target.scrollIntoView({
-        behavior: "smooth",
+        behavior: window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches ? "auto" : "smooth",
         block: "start"
       });
+
+      closeMobileMenu();
     });
   });
 }
@@ -82,13 +96,12 @@ function initializeSmoothScroll() {
 function initializeHeaderEffect() {
   if (!DOM.header) return;
 
-  function updateHeader() {
-    if (window.scrollY > 30) {
-      DOM.header.classList.add("scrolled");
-    } else {
-      DOM.header.classList.remove("scrolled");
-    }
-  }
+  const updateHeader = () => {
+    DOM.header.classList.toggle(
+      "scrolled",
+      window.scrollY > 30
+    );
+  };
 
   window.addEventListener("scroll", updateHeader, {
     passive: true
@@ -99,13 +112,68 @@ function initializeHeaderEffect() {
 
 
 /* ---------------------------------------------------------
-   06. ACTIVE NAVIGATION
+   06. MOBILE NAVIGATION
+--------------------------------------------------------- */
+
+function closeMobileMenu() {
+  if (!DOM.navigation || !DOM.menuButton) return;
+
+  DOM.navigation.classList.remove("menu-open");
+
+  DOM.menuButton.classList.remove("active");
+  DOM.menuButton.setAttribute("aria-expanded", "false");
+}
+
+function initializeMobileMenu() {
+  if (!DOM.menuButton || !DOM.navigation) return;
+
+  DOM.menuButton.setAttribute("aria-expanded", "false");
+
+  DOM.menuButton.addEventListener("click", () => {
+    const isOpen = DOM.navigation.classList.toggle(
+      "menu-open"
+    );
+
+    DOM.menuButton.classList.toggle("active", isOpen);
+
+    DOM.menuButton.setAttribute(
+      "aria-expanded",
+      String(isOpen)
+    );
+  });
+
+  document.addEventListener("click", (event) => {
+    const clickedInsideMenu =
+      DOM.navigation.contains(event.target) ||
+      DOM.menuButton.contains(event.target);
+
+    if (!clickedInsideMenu) {
+      closeMobileMenu();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 768) {
+      closeMobileMenu();
+    }
+  });
+}
+
+
+/* ---------------------------------------------------------
+   07. ACTIVE NAVIGATION
 --------------------------------------------------------- */
 
 function initializeActiveNavigation() {
-  const sections = document.querySelectorAll("main section[id]");
+  const sections = document.querySelectorAll(
+    "main section[id]"
+  );
 
-  if (!sections.length || !DOM.navigationLinks.length) return;
+  if (
+    !sections.length ||
+    !DOM.navigationLinks.length ||
+    !("IntersectionObserver" in window)
+  ) return;
 
   const observer = new IntersectionObserver(
     (entries) => {
@@ -115,7 +183,8 @@ function initializeActiveNavigation() {
         const currentId = entry.target.id;
 
         DOM.navigationLinks.forEach((link) => {
-          const active = link.getAttribute("href") === `#${currentId}`;
+          const active =
+            link.getAttribute("href") === `#${currentId}`;
 
           link.classList.toggle("active", active);
 
@@ -132,15 +201,19 @@ function initializeActiveNavigation() {
     }
   );
 
-  sections.forEach((section) => observer.observe(section));
+  sections.forEach((section) => {
+    observer.observe(section);
+  });
 }
 
 
 /* ---------------------------------------------------------
-   07. REVEAL ANIMATIONS
+   08. REVEAL ANIMATIONS
 --------------------------------------------------------- */
 
 function initializeRevealAnimations() {
+  if (!("IntersectionObserver" in window)) return;
+
   const elements = [
     ...DOM.serviceCards,
     ...DOM.portfolioCards,
@@ -172,17 +245,34 @@ function initializeRevealAnimations() {
     .header.scrolled {
       box-shadow: 0 8px 30px rgba(0,0,0,0.3);
     }
+
+    .portfolio-card.portfolio-hover {
+      transform: translateY(-5px);
+    }
+
+    .pricing-card.pricing-focused {
+      outline: 1px solid #d6ae62;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-element {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+    }
   `;
 
   document.head.appendChild(style);
 
   const observer = new IntersectionObserver(
-    (entries) => {
+    (entries, currentObserver) => {
       entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
-        }
+        if (!entry.isIntersecting) return;
+
+        entry.target.classList.add("is-visible");
+
+        currentObserver.unobserve(entry.target);
       });
     },
     {
@@ -192,7 +282,9 @@ function initializeRevealAnimations() {
 
   elements.forEach((element, index) => {
     element.classList.add("reveal-element");
-    element.style.transitionDelay = `${(index % 4) * 100}ms`;
+
+    element.style.transitionDelay =
+      `${(index % 4) * 100}ms`;
 
     observer.observe(element);
   });
@@ -200,14 +292,14 @@ function initializeRevealAnimations() {
 
 
 /* ---------------------------------------------------------
-   08. CONTACT FORM VALIDATION
+   09. CONTACT FORM VALIDATION
 --------------------------------------------------------- */
 
 function validateContactForm(data) {
-  const name = data.get("name")?.trim() || "";
-  const email = data.get("email")?.trim() || "";
-  const project = data.get("project")?.trim() || "";
-  const message = data.get("message")?.trim() || "";
+  const name = String(data.get("name") || "").trim();
+  const email = String(data.get("email") || "").trim();
+  const project = String(data.get("project") || "").trim();
+  const message = String(data.get("message") || "").trim();
 
   if (name.length < 2) {
     return {
@@ -228,14 +320,14 @@ function validateContactForm(data) {
   if (project.length < 2) {
     return {
       valid: false,
-      message: "Please enter your project type."
+      message: "Please select your project type."
     };
   }
 
   if (message.length < 10) {
     return {
       valid: false,
-      message: "Please provide at least 10 characters about your project."
+      message: "Please describe your project in at least 10 characters."
     };
   }
 
@@ -247,7 +339,25 @@ function validateContactForm(data) {
 
 
 /* ---------------------------------------------------------
-   09. CONTACT FORM SUBMISSION
+   10. FORM STATUS MESSAGE
+--------------------------------------------------------- */
+
+function showFormMessage(message, isError = false) {
+  if (!DOM.formStatus) return;
+
+  DOM.formStatus.textContent = message;
+
+  DOM.formStatus.style.color = isError
+    ? "#ff7777"
+    : "#d6ae62";
+
+  DOM.formStatus.setAttribute("role", "status");
+  DOM.formStatus.setAttribute("aria-live", "polite");
+}
+
+
+/* ---------------------------------------------------------
+   11. CONTACT FORM SUBMISSION
 --------------------------------------------------------- */
 
 function initializeContactForm() {
@@ -265,20 +375,20 @@ function initializeContactForm() {
     }
 
     if (
+      !CONFIG.businessEmail ||
       CONFIG.businessEmail === "YOUR_BUSINESS_EMAIL@example.com"
     ) {
       showFormMessage(
-        "Form is ready, but the business email must be configured first.",
+        "Business email is not configured yet.",
         true
       );
-
       return;
     }
 
-    const name = formData.get("name").trim();
-    const email = formData.get("email").trim();
-    const project = formData.get("project").trim();
-    const message = formData.get("message").trim();
+    const name = String(formData.get("name") || "").trim();
+    const email = String(formData.get("email") || "").trim();
+    const project = String(formData.get("project") || "").trim();
+    const message = String(formData.get("message") || "").trim();
 
     const subject = encodeURIComponent(
       `New Website Enquiry - ${project}`
@@ -298,7 +408,7 @@ function initializeContactForm() {
       `?subject=${subject}&body=${body}`;
 
     showFormMessage(
-      "Opening your email application to send the enquiry...",
+      "Opening your email application...",
       false
     );
 
@@ -308,24 +418,7 @@ function initializeContactForm() {
 
 
 /* ---------------------------------------------------------
-   10. FORM STATUS MESSAGE
---------------------------------------------------------- */
-
-function showFormMessage(message, isError = false) {
-  if (!DOM.formStatus) return;
-
-  DOM.formStatus.textContent = message;
-
-  DOM.formStatus.style.color = isError
-    ? "#ff7777"
-    : "#d6ae62";
-
-  DOM.formStatus.setAttribute("role", "status");
-}
-
-
-/* ---------------------------------------------------------
-   11. PORTFOLIO INTERACTIONS
+   12. PORTFOLIO INTERACTIONS
 --------------------------------------------------------- */
 
 function initializePortfolio() {
@@ -342,7 +435,7 @@ function initializePortfolio() {
 
 
 /* ---------------------------------------------------------
-   12. PRICING INTERACTIONS
+   13. PRICING INTERACTIONS
 --------------------------------------------------------- */
 
 function initializePricing() {
@@ -361,35 +454,74 @@ function initializePricing() {
 
 
 /* ---------------------------------------------------------
-   13. ACCESSIBILITY
+   14. FAQ ACCESSIBILITY
+--------------------------------------------------------- */
+
+function initializeFAQ() {
+  const faqItems = document.querySelectorAll(".faq-item");
+
+  faqItems.forEach((item) => {
+    const summary = item.querySelector("summary");
+
+    if (!summary) return;
+
+    summary.setAttribute("aria-controls", "faq-content");
+  });
+}
+
+
+/* ---------------------------------------------------------
+   15. KEYBOARD ACCESSIBILITY
 --------------------------------------------------------- */
 
 function initializeAccessibility() {
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key === "Escape") {
+      closeMobileMenu();
 
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
     }
   });
 }
 
 
 /* ---------------------------------------------------------
-   14. PERFORMANCE
+   16. IMAGE PERFORMANCE
 --------------------------------------------------------- */
 
 function initializePerformance() {
-  if ("loading" in HTMLImageElement.prototype) {
-    document.querySelectorAll("img").forEach((image) => {
+  if (!("loading" in HTMLImageElement.prototype)) return;
+
+  document.querySelectorAll("img").forEach((image) => {
+    if (!image.hasAttribute("loading")) {
       image.loading = "lazy";
-    });
-  }
+    }
+  });
 }
 
 
 /* ---------------------------------------------------------
-   15. APPLICATION INITIALIZATION
+   17. EXTERNAL LINK SECURITY
+--------------------------------------------------------- */
+
+function initializeExternalLinks() {
+  document.querySelectorAll('a[target="_blank"]').forEach((link) => {
+    const relValues = new Set(
+      (link.getAttribute("rel") || "").split(/\s+/).filter(Boolean)
+    );
+
+    relValues.add("noopener");
+    relValues.add("noreferrer");
+
+    link.setAttribute("rel", [...relValues].join(" "));
+  });
+}
+
+
+/* ---------------------------------------------------------
+   18. APPLICATION INITIALIZATION
 --------------------------------------------------------- */
 
 function initializeStudio() {
@@ -398,6 +530,8 @@ function initializeStudio() {
   initializeSmoothScroll();
 
   initializeHeaderEffect();
+
+  initializeMobileMenu();
 
   initializeActiveNavigation();
 
@@ -409,9 +543,13 @@ function initializeStudio() {
 
   initializePricing();
 
+  initializeFAQ();
+
   initializeAccessibility();
 
   initializePerformance();
+
+  initializeExternalLinks();
 
   console.info(
     `${CONFIG.studioName} initialized successfully.`
@@ -420,7 +558,7 @@ function initializeStudio() {
 
 
 /* ---------------------------------------------------------
-   16. START APPLICATION
+   19. START APPLICATION
 --------------------------------------------------------- */
 
 if (document.readyState === "loading") {
